@@ -11,7 +11,7 @@ pnpm install
 pnpm run package
 ```
 
-生成されるファイルは`mcl-vscode-0.1.0.vsix`です。VS CodeのExtensionsビューのメニューから「Install from VSIX...」を選択してインストールします。
+生成されるファイルは`dist/mcl-0.1.0.vsix`です。VS CodeのExtensionsビューのメニューから「Install from VSIX...」を選択し、このファイルを指定してインストールします。
 
 ## 設定
 
