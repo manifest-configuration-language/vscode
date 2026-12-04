@@ -3,6 +3,11 @@ export declare function createMCLDocumentSelector(): {
   language: string;
 }[];
 
+export declare function shouldRestartForWorkspaceFolderChange(
+  currentServerPath: string | undefined,
+  nextServerPath: string,
+): boolean;
+
 export declare function resolveServerPath(
   configuredPath: string,
   workspaceFolderPath?: string,

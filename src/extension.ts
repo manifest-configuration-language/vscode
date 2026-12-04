@@ -1,6 +1,10 @@
 import * as vscode from "vscode";
 import { LanguageClient, RevealOutputChannelOn, State, Trace } from "vscode-languageclient/node";
-import { createMCLDocumentSelector, resolveServerPath } from "./extensionUtilities.mjs";
+import {
+  createMCLDocumentSelector,
+  resolveServerPath,
+  shouldRestartForWorkspaceFolderChange,
+} from "./extensionUtilities.mjs";
 
 const CONFIGURATION_SECTION = "mcl";
 const OUTPUT_CHANNEL_NAME = "MCL Language Server";
@@ -8,6 +12,7 @@ const MCL_CLI_INSTALL_URL =
   "https://github.com/manifest-configuration-language/mcl/releases/latest";
 
 let client: LanguageClient | undefined;
+let clientServerPath: string | undefined;
 let outputChannel: vscode.LogOutputChannel | undefined;
 let languageClientQueue: Promise<void> = Promise.resolve();
 let deactivating = false;
@@ -40,6 +45,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         client?.setTrace(getTraceLevel());
       }
     }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      return enqueueLanguageClientOperation(async () => {
+        let serverPath: string;
+        try {
+          serverPath = getConfiguredServerPath();
+        } catch {
+          serverPath = "";
+        }
+        if (!shouldRestartForWorkspaceFolderChange(clientServerPath, serverPath)) {
+          return false;
+        }
+        return restartLanguageClient();
+      });
+    }),
   );
 
   await enqueueLanguageClientOperation(startLanguageClient);
@@ -50,6 +69,7 @@ export async function deactivate(): Promise<void> {
   await enqueueLanguageClientOperation(async () => {
     const activeClient = client;
     client = undefined;
+    clientServerPath = undefined;
     if (activeClient) {
       await activeClient.stop();
     }
@@ -66,21 +86,18 @@ async function startLanguageClient(): Promise<boolean> {
     return true;
   }
 
-  const configuration = vscode.workspace.getConfiguration(CONFIGURATION_SECTION);
   let command: string;
   try {
-    const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
-    command = resolveServerPath(
-      configuration.get<string>("server.path", "mcl").trim() || "mcl",
-      workspaceFolders.length === 1 ? workspaceFolders[0].uri.fsPath : undefined,
-    );
+    command = getConfiguredServerPath();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     outputChannel?.appendLine(`MCL Language Serverのpathを解決できませんでした: ${message}`);
     await vscode.window.showErrorMessage(message);
     return false;
   }
-  const args = configuration.get<string[]>("server.args", ["lsp"]);
+  const args = vscode.workspace
+    .getConfiguration(CONFIGURATION_SECTION)
+    .get<string[]>("server.args", ["lsp"]);
   const serverOptions = {
     command,
     args,
@@ -99,6 +116,7 @@ async function startLanguageClient(): Promise<boolean> {
 
   try {
     await client.start();
+    clientServerPath = command;
     const version = client.initializeResult?.serverInfo?.version;
     outputChannel?.appendLine(
       `MCL Language Serverを起動しました${version ? ` (version ${version})` : ""}: ${command} ${args.join(" ")}`,
@@ -122,6 +140,7 @@ async function startLanguageClient(): Promise<boolean> {
       );
     }
     client = undefined;
+    clientServerPath = undefined;
     return false;
   }
 }
@@ -133,10 +152,20 @@ async function restartLanguageClient(): Promise<boolean> {
 
   const activeClient = client;
   client = undefined;
+  clientServerPath = undefined;
   if (activeClient) {
     await activeClient.stop();
   }
   return startLanguageClient();
+}
+
+function getConfiguredServerPath(): string {
+  const configuration = vscode.workspace.getConfiguration(CONFIGURATION_SECTION);
+  const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
+  return resolveServerPath(
+    configuration.get<string>("server.path", "mcl").trim() || "mcl",
+    workspaceFolders.length === 1 ? workspaceFolders[0].uri.fsPath : undefined,
+  );
 }
 
 function enqueueLanguageClientOperation(operation: () => Promise<boolean>): Promise<boolean> {

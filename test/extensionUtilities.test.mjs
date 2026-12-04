@@ -2,13 +2,25 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { createMCLDocumentSelector, resolveServerPath } from "../src/extensionUtilities.mjs";
+import {
+  createMCLDocumentSelector,
+  resolveServerPath,
+  shouldRestartForWorkspaceFolderChange,
+} from "../src/extensionUtilities.mjs";
 
 test("MCL document selector includes saved and untitled documents", () => {
   assert.deepEqual(createMCLDocumentSelector(), [
     { scheme: "file", language: "mcl" },
     { scheme: "untitled", language: "mcl" },
   ]);
+});
+
+test("workspace folder changes restart only when they change the resolved server path", () => {
+  assert.equal(
+    shouldRestartForWorkspaceFolderChange("/work/first/bin/mcl", "/work/second/bin/mcl"),
+    true,
+  );
+  assert.equal(shouldRestartForWorkspaceFolderChange("mcl", "mcl"), false);
 });
 
 test("server path uses the first workspace folder as its relative base", () => {

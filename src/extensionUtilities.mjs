@@ -8,6 +8,10 @@ export function createMCLDocumentSelector() {
   ];
 }
 
+export function shouldRestartForWorkspaceFolderChange(currentServerPath, nextServerPath) {
+  return currentServerPath !== nextServerPath;
+}
+
 export function resolveServerPath(
   configuredPath,
   workspaceFolderPath,
