@@ -98,6 +98,7 @@ suite("MCL language server", () => {
 });
 
 async function verifyWorkspaceFolderRecovery(workspace, invalidPath) {
+  const configuration = vscode.workspace.getConfiguration("mcl", workspace.uri);
   const mclPath = process.env.MCL_TEST_CLI_PATH;
   assert.ok(mclPath, "The integration test requires MCL_TEST_CLI_PATH");
   const serverPath = path.join(
@@ -161,6 +162,54 @@ async function verifyWorkspaceFolderRecovery(workspace, invalidPath) {
             diagnostic.message.includes("undefined name"),
         ),
       );
+      let resolveFailureNotification;
+      const failureNotification = new Promise((resolve) => {
+        resolveFailureNotification = resolve;
+      });
+      vscode.window.showErrorMessage = (message, ...actions) => {
+        notificationMessages.push(message);
+        if (message.includes("MCL CLIが見つかりません")) {
+          resolveFailureNotification({ message, actions });
+          return new Promise(() => {});
+        }
+        return originalShowErrorMessage(message, ...actions);
+      };
+      await configuration.update(
+        "server.path",
+        path.join(workspace.uri.fsPath, ".missing-mcl-cli"),
+        vscode.ConfigurationTarget.Global,
+      );
+      const notification = await withTimeout(
+        failureNotification,
+        5_000,
+        "launch-failure notification",
+      );
+      assert.equal(
+        notification.message,
+        "MCL CLIが見つかりません。CLIをインストールしてPATHを確認してください。",
+      );
+      assert.deepEqual(notification.actions, ["CLIをインストール"]);
+      assert.match(
+        outputLines.join("\n"),
+        /MCL Language Serverを起動できませんでした: .*spawn .* ENOENT/,
+        "Expected the language client to report the missing executable as ENOENT",
+      );
+      await configuration.update("server.path", serverPath, vscode.ConfigurationTarget.Global);
+      const restoredPath = path.join(workspace.uri.fsPath, `.restored-${process.pid}.mcl`);
+      const restoredUri = vscode.Uri.file(restoredPath);
+      try {
+        await fs.writeFile(restoredPath, "let value = missing_after_restore\nemit value\n", "utf8");
+        await vscode.workspace.openTextDocument(restoredUri);
+        await waitForDiagnostics(restoredUri, (diagnostics) =>
+          diagnostics.some(
+            (diagnostic) =>
+              diagnostic.code === "MCL-UNDEFINED" &&
+              diagnostic.message.includes("missing_after_restore"),
+          ),
+        );
+      } finally {
+        await fs.rm(restoredPath, { force: true });
+      }
     } catch (error) {
       throw new Error(
         `${error.message}; notifications: ${notificationMessages.join(" | ")}; output: ${outputLines.join(" | ")}`,
@@ -194,6 +243,15 @@ function waitForWorkspaceFolderChange(uri, added) {
       }
     });
   });
+}
+
+function withTimeout(promise, milliseconds, description) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`Timed out waiting for ${description}`)), milliseconds),
+    ),
+  ]);
 }
 
 function waitForDiagnostics(uri, predicate) {

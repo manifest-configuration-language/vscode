@@ -92,13 +92,10 @@ async function startLanguageClient(): Promise<boolean> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     outputChannel?.appendLine(`MCL Language Serverのpathを解決できませんでした: ${message}`);
-    void vscode.window.showErrorMessage(message).then(undefined, (notificationError: unknown) => {
-      const notificationMessage =
-        notificationError instanceof Error ? notificationError.message : String(notificationError);
-      outputChannel?.appendLine(
-        `MCL Language Serverのpath解決エラーを通知できませんでした: ${notificationMessage}`,
-      );
-    });
+    void notifyWithoutBlocking(
+      () => vscode.window.showErrorMessage(message),
+      "MCL Language Serverのpath解決エラーを通知できませんでした",
+    );
     return false;
   }
   const args = vscode.workspace
@@ -131,23 +128,43 @@ async function startLanguageClient(): Promise<boolean> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     outputChannel?.appendLine(`MCL Language Serverを起動できませんでした: ${message}`);
-    const commandNotFound = error instanceof Error && "code" in error && error.code === "ENOENT";
-    if (commandNotFound) {
-      const selection = await vscode.window.showErrorMessage(
-        "MCL CLIが見つかりません。CLIをインストールしてPATHを確認してください。",
-        "CLIをインストール",
-      );
-      if (selection === "CLIをインストール") {
-        await vscode.env.openExternal(vscode.Uri.parse(MCL_CLI_INSTALL_URL));
-      }
-    } else {
-      await vscode.window.showErrorMessage(
-        "MCL Language Serverを起動できませんでした。設定 mcl.server.path と実行環境を確認してください。",
-      );
-    }
+    const commandNotFound =
+      (error instanceof Error && "code" in error && error.code === "ENOENT") ||
+      /\bspawn .+ ENOENT\b/.test(message);
     client = undefined;
     clientServerPath = undefined;
+    if (commandNotFound) {
+      void notifyWithoutBlocking(async () => {
+        const selection = await vscode.window.showErrorMessage(
+          "MCL CLIが見つかりません。CLIをインストールしてPATHを確認してください。",
+          "CLIをインストール",
+        );
+        if (selection === "CLIをインストール") {
+          await vscode.env.openExternal(vscode.Uri.parse(MCL_CLI_INSTALL_URL));
+        }
+      }, "MCL CLIの起動エラーを通知できませんでした");
+    } else {
+      void notifyWithoutBlocking(
+        () =>
+          vscode.window.showErrorMessage(
+            "MCL Language Serverを起動できませんでした。設定 mcl.server.path と実行環境を確認してください。",
+          ),
+        "MCL Language Serverの起動エラーを通知できませんでした",
+      );
+    }
     return false;
+  }
+}
+
+async function notifyWithoutBlocking(
+  notify: () => Thenable<unknown>,
+  failureMessage: string,
+): Promise<void> {
+  try {
+    await notify();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    outputChannel?.appendLine(`${failureMessage}: ${message}`);
   }
 }
 
