@@ -47,11 +47,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       return enqueueLanguageClientOperation(async () => {
-        let serverPath: string;
+        let serverPath: string | undefined;
         try {
           serverPath = getConfiguredServerPath();
         } catch {
-          serverPath = "";
+          serverPath = undefined;
         }
         if (!shouldRestartForWorkspaceFolderChange(clientServerPath, serverPath)) {
           return false;

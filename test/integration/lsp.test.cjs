@@ -7,6 +7,7 @@ suite("MCL language server", () => {
   test("publishes diagnostics and formats an MCL document", async () => {
     const workspace = vscode.workspace.workspaceFolders?.[0];
     assert.ok(workspace, "The integration test requires a workspace folder");
+    assert.equal(vscode.workspace.workspaceFolders.length, 2);
     const configuration = vscode.workspace.getConfiguration("mcl", workspace.uri);
     const invalidPath = path.join(workspace.uri.fsPath, `test/.lsp-${process.pid}.mcl`);
     const formatPath = path.join(workspace.uri.fsPath, `test/.format-${process.pid}.mcl`);
@@ -18,7 +19,7 @@ suite("MCL language server", () => {
     const formatUri = vscode.Uri.file(formatPath);
     const languageFeaturesUri = vscode.Uri.file(languageFeaturesPath);
     try {
-      await configuration.update("server.path", "mcl", vscode.ConfigurationTarget.Global);
+      await verifyWorkspaceFolderRecovery(workspace, invalidPath);
       const extension = vscode.extensions.getExtension("walnuts1018.mcl-vscode");
       assert.ok(extension, "The MCL extension must be available in the test host");
       await extension.activate();
@@ -95,6 +96,106 @@ suite("MCL language server", () => {
     }
   });
 });
+
+async function verifyWorkspaceFolderRecovery(workspace, invalidPath) {
+  const mclPath = process.env.MCL_TEST_CLI_PATH;
+  assert.ok(mclPath, "The integration test requires MCL_TEST_CLI_PATH");
+  const serverPath = path.join(
+    workspace.uri.fsPath,
+    ".test-mcl-path",
+    process.platform === "win32" ? "mcl.exe" : "mcl",
+  );
+  const recoveryPath = invalidPath.replace(".lsp-", ".recovery-");
+  const recoveryUri = vscode.Uri.file(recoveryPath);
+  let notificationPending = false;
+  const notificationMessages = [];
+  const outputLines = [];
+  let resolveNotificationShown;
+  const notificationShown = new Promise((resolve) => {
+    resolveNotificationShown = resolve;
+  });
+  const originalCreateOutputChannel = vscode.window.createOutputChannel;
+  const originalShowErrorMessage = vscode.window.showErrorMessage;
+  const originalSecondWorkspace = vscode.workspace.workspaceFolders[1].uri;
+  try {
+    await fs.mkdir(path.dirname(serverPath), { recursive: true });
+    if (process.platform === "win32") {
+      await fs.copyFile(mclPath, serverPath);
+    } else {
+      await fs.writeFile(serverPath, `#!/bin/sh\nexec "${mclPath}" "$@"\n`, "utf8");
+      await fs.chmod(serverPath, 0o755);
+    }
+    vscode.window.createOutputChannel = (...args) => {
+      const channel = originalCreateOutputChannel(...args);
+      if (args[0] === "MCL Language Server") {
+        const appendLine = channel.appendLine.bind(channel);
+        channel.appendLine = (message) => {
+          outputLines.push(message);
+          appendLine(message);
+        };
+      }
+      return channel;
+    };
+    vscode.window.showErrorMessage = (message) => {
+      notificationPending = true;
+      notificationMessages.push(message);
+      resolveNotificationShown();
+      return new Promise(() => {});
+    };
+    const extension = vscode.extensions.getExtension("walnuts1018.mcl-vscode");
+    assert.ok(extension, "The MCL extension must be available in the test host");
+    const activation = extension.activate();
+    await notificationShown;
+
+    const secondFolderRemoved = waitForWorkspaceFolderChange(originalSecondWorkspace, false);
+    assert.equal(vscode.workspace.updateWorkspaceFolders(1, 1), true);
+    await secondFolderRemoved;
+    await fs.writeFile(recoveryPath, "let value = missing_after\nemit value\n", "utf8");
+    await vscode.workspace.openTextDocument(recoveryUri);
+    try {
+      await waitForDiagnostics(recoveryUri, (diagnostics) =>
+        diagnostics.some(
+          (diagnostic) =>
+            diagnostic.code === "MCL-UNDEFINED" &&
+            diagnostic.message.includes("missing_after") &&
+            diagnostic.message.includes("undefined name"),
+        ),
+      );
+    } catch (error) {
+      throw new Error(
+        `${error.message}; notifications: ${notificationMessages.join(" | ")}; output: ${outputLines.join(" | ")}`,
+      );
+    }
+    assert.equal(
+      notificationPending,
+      true,
+      "The recovery must not wait for the error notification",
+    );
+    await activation;
+  } finally {
+    vscode.window.createOutputChannel = originalCreateOutputChannel;
+    vscode.window.showErrorMessage = originalShowErrorMessage;
+    await fs.rm(path.dirname(serverPath), { recursive: true, force: true });
+    await fs.rm(recoveryPath, { force: true });
+  }
+}
+
+function waitForWorkspaceFolderChange(uri, added) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      subscription.dispose();
+      reject(new Error(`Timed out waiting for workspace folder change: ${uri.fsPath}`));
+    }, 5_000);
+    const subscription = vscode.workspace.onDidChangeWorkspaceFolders((event) => {
+      const changedFolders = added ? event.added : event.removed;
+      if (changedFolders.some((folder) => folder.uri.toString() === uri.toString())) {
+        clearTimeout(timer);
+        subscription.dispose();
+        resolve();
+      }
+    });
+  });
+}
 
 function waitForDiagnostics(uri, predicate) {
   const current = vscode.languages.getDiagnostics(uri);

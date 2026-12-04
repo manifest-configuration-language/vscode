@@ -21,6 +21,9 @@ test("workspace folder changes restart only when they change the resolved server
     true,
   );
   assert.equal(shouldRestartForWorkspaceFolderChange("mcl", "mcl"), false);
+  assert.equal(shouldRestartForWorkspaceFolderChange(undefined, undefined), false);
+  assert.equal(shouldRestartForWorkspaceFolderChange("/work/bin/mcl", undefined), true);
+  assert.equal(shouldRestartForWorkspaceFolderChange(undefined, "/work/bin/mcl"), true);
 });
 
 test("server path uses the first workspace folder as its relative base", () => {

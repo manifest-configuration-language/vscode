@@ -5,7 +5,7 @@ export declare function createMCLDocumentSelector(): {
 
 export declare function shouldRestartForWorkspaceFolderChange(
   currentServerPath: string | undefined,
-  nextServerPath: string,
+  nextServerPath: string | undefined,
 ): boolean;
 
 export declare function resolveServerPath(
