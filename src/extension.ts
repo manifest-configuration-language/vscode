@@ -92,7 +92,13 @@ async function startLanguageClient(): Promise<boolean> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     outputChannel?.appendLine(`MCL Language Serverのpathを解決できませんでした: ${message}`);
-    await vscode.window.showErrorMessage(message);
+    void vscode.window.showErrorMessage(message).then(undefined, (notificationError: unknown) => {
+      const notificationMessage =
+        notificationError instanceof Error ? notificationError.message : String(notificationError);
+      outputChannel?.appendLine(
+        `MCL Language Serverのpath解決エラーを通知できませんでした: ${notificationMessage}`,
+      );
+    });
     return false;
   }
   const args = vscode.workspace
