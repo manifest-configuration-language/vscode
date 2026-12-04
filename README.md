@@ -4,20 +4,11 @@
 
 [Visual Studio Marketplaceからインストール](https://marketplace.visualstudio.com/items?itemName=walnuts1018.mcl-vscode) · [ソースコードとリリース](https://github.com/manifest-configuration-language/vscode)
 
-[MCL CLI](https://github.com/manifest-configuration-language/mcl/releases/latest)をインストールし、`mcl`コマンドをPATHから実行できるようにしてください。
-
-## 設定とコマンド
-
-[MCLの連携ガイド](https://mcl.walnuts.dev/integrations/)ではCLIの設定、Workspaceの動作、OSごとの設定を説明しています。
-
-Language Serverは`mcl lsp`で起動します。起動引数を変更するには`mcl.server.args`を、LSP通信を記録するには`mcl.trace.server`を`messages`または`verbose`に設定してください。
-
-- `MCL: Restart Language Server`でLanguage Serverを再起動できます。
-- `MCL: Show Language Server Output`で`MCL Language Server`出力チャンネルを表示できます。
+[VS Code連携ガイド](https://mcl.walnuts.dev/integrations/#vs-code)
 
 ## 開発とパッケージ
 
-統合テストで使うMCL CLIを含め、`mise.toml`に指定されたツールをインストールしてから、検証とVSIXの作成を実行します。
+`mise.toml`に指定されたツールをインストールしてから、検証とVSIXの作成を実行します。
 
 ```sh
 mise install
