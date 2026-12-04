@@ -9,11 +9,11 @@ suite("MCL language server", () => {
     assert.ok(workspace, "The integration test requires a workspace folder");
     assert.equal(vscode.workspace.workspaceFolders.length, 2);
     const configuration = vscode.workspace.getConfiguration("mcl", workspace.uri);
-    const invalidPath = path.join(workspace.uri.fsPath, `test/.lsp-${process.pid}.mcl`);
-    const formatPath = path.join(workspace.uri.fsPath, `test/.format-${process.pid}.mcl`);
+    const invalidPath = path.join(workspace.uri.fsPath, `.lsp-${process.pid}.mcl`);
+    const formatPath = path.join(workspace.uri.fsPath, `.format-${process.pid}.mcl`);
     const languageFeaturesPath = path.join(
       workspace.uri.fsPath,
-      `test/.language-features-${process.pid}.mcl`,
+      `.language-features-${process.pid}.mcl`,
     );
     const invalidUri = vscode.Uri.file(invalidPath);
     const formatUri = vscode.Uri.file(formatPath);
@@ -175,7 +175,6 @@ async function verifyWorkspaceFolderRecovery(workspace, invalidPath) {
   } finally {
     vscode.window.createOutputChannel = originalCreateOutputChannel;
     vscode.window.showErrorMessage = originalShowErrorMessage;
-    await fs.rm(path.dirname(serverPath), { recursive: true, force: true });
     await fs.rm(recoveryPath, { force: true });
   }
 }
