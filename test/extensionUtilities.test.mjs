@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { parser } from "@manifest-configuration-language/language";
+import configuration from "../language-configuration.json" with { type: "json" };
+import snippets from "../snippets/mcl.json" with { type: "json" };
 import {
   createMCLDocumentSelector,
   resolveServerPath,
@@ -52,6 +54,26 @@ test("server path uses the first workspace folder as its relative base", () => {
   );
 });
 
+test("workspace folder expansion preserves replacement syntax and Unicode literally", () => {
+  for (const name of ["app$&", "$$", "$`", "$'", "日本語 の作業ディレクトリ"]) {
+    const root = `/work/${name}`;
+    assert.equal(
+      resolveServerPath("${workspaceFolder}/bin/mcl", root, undefined, undefined, "linux"),
+      `${root}/bin/mcl`,
+    );
+  }
+  assert.equal(
+    resolveServerPath(
+      "${workspaceFolder}/bin/mcl.exe",
+      "C:/work/資料 $&$$",
+      undefined,
+      undefined,
+      "win32",
+    ),
+    "C:\\work\\資料 $&$$\\bin\\mcl.exe",
+  );
+});
+
 test("Windows server paths resolve against the first workspace folder", () => {
   assert.equal(
     resolveServerPath(
@@ -79,9 +101,55 @@ test("Windows server paths resolve against the first workspace folder", () => {
   );
 });
 
-test("language configuration indents MCL declaration and block endings", async () => {
-  const configURL = new URL("../language-configuration.json", import.meta.url);
-  const configuration = JSON.parse(await readFile(configURL, "utf8"));
+const defaults = Object.fromEntries(
+  Object.values(snippets).map(({ prefix, body }) => [
+    prefix,
+    body.join("\n").replace(/\$\{\d+:([^}]+)\}/g, "$1"),
+  ]),
+);
+
+for (const [prefix, source] of Object.entries({
+  module: defaults.module,
+  manifest: defaults.manifest,
+  import: defaults.import,
+  typed: defaults.typed,
+  validate: `${defaults.typed}
+
+rule ruleName(resource: Resource):
+  require resource.name != ""
+
+emit resource
+${defaults.validate}`,
+  call: `fn functionName(x: Int) -> Int:
+  x
+let argument = 1
+let result = ${defaults.call}
+emit result`,
+})) {
+  test(`the ${prefix} snippet parses with its default placeholders`, () => {
+    parser.parse(source + "\n").iterate({
+      enter(node) {
+        assert.ok(!node.type.isError, `Invalid syntax at ${node.from}: ${source}`);
+      },
+    });
+  });
+}
+
+test("word boundaries follow MCL identifiers", () => {
+  const word = new RegExp(configuration.wordPattern, "g");
+  for (const [source, words] of [
+    ["server01", ["server01"]],
+    ["_key2", ["_key2"]],
+    ["foo_bar", ["foo_bar"]],
+    ["foo.bar", ["foo", "bar"]],
+    ["123 # - () !", []],
+    ["名前", []],
+  ]) {
+    assert.deepEqual(source.match(word) ?? [], words, source);
+  }
+});
+
+test("language configuration indents MCL declaration and block endings", () => {
   const increase = new RegExp(configuration.indentationRules.increaseIndentPattern);
   const decrease = new RegExp(configuration.indentationRules.decreaseIndentPattern);
 
@@ -90,6 +158,15 @@ test("language configuration indents MCL declaration and block endings", async (
     "export let value: Resource =",
     "fn make(name: String) -> Resource =",
     "export fn labels(name: String) -> Map<String, String> = # defaults",
+    "fn make(name: String) -> Resource:",
+    "export fn labels(name: String) -> Map<String, String>: # defaults",
+    "type Resource =",
+    "export type Resource =",
+    "let managedDeployment = lifecycle.attach(",
+    "  call( # comment",
+    "metadata: # comment",
+    '"key#1":',
+    '"quoted\\"#key":',
     "metadata:",
     "  value: # comment",
     "with:",
@@ -99,10 +176,19 @@ test("language configuration indents MCL declaration and block endings", async (
     assert.match(line, increase, `${line} should increase indentation`);
   }
 
-  for (const line of ["let value = 1", "let value = other == true", "# let value ="]) {
+  for (const line of [
+    "let value = 1",
+    "let value = other == true",
+    "# let value =",
+    "# title:",
+    'name: "done" # note:',
+    "name: done # call(",
+    'name: "key#1:"',
+  ]) {
     assert.doesNotMatch(line, increase, `${line} should not increase indentation`);
   }
 
-  assert.match("else:", decrease);
-  assert.match("  ]", decrease);
+  for (const line of ["else:", "  ]", "  }", "  )"]) {
+    assert.match(line, decrease, `${line} should decrease indentation`);
+  }
 });

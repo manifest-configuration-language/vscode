@@ -12,7 +12,8 @@
 
 ```sh
 mise install
-pnpm install
+pnpm install --frozen-lockfile
+pnpm run compile
 pnpm run test
 pnpm run test:integration
 pnpm run lint
@@ -20,4 +21,6 @@ pnpm run format:check
 pnpm run package
 ```
 
-`pnpm run package`は`dist/mcl-<version>.vsix`を作成します。VS CodeのExtensionsビューのメニューから「Install from VSIX...」を選び、このファイルを指定してください。
+`pnpm run package`は`dist/mcl-<version>.vsix`を作成します。
+
+開発中は`pnpm run watch`で拡張本体とTextMate文法を継続的にビルドできます。

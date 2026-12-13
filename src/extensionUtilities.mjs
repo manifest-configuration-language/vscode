@@ -28,7 +28,10 @@ export function resolveServerPath(
     );
   }
 
-  let expandedPath = configuredPath.replaceAll("${workspaceFolder}", workspaceFolderPath ?? "");
+  let expandedPath = configuredPath.replaceAll(
+    "${workspaceFolder}",
+    () => workspaceFolderPath ?? "",
+  );
   if (expandedPath === "~" || expandedPath.startsWith("~/") || expandedPath.startsWith("~\\")) {
     expandedPath = pathApi.join(homeDirectory, expandedPath.slice(2));
   }

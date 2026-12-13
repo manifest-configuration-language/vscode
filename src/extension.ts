@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { LanguageClient, RevealOutputChannelOn, State, Trace } from "vscode-languageclient/node";
+import { LanguageClient, RevealOutputChannelOn, State } from "vscode-languageclient/node";
 import {
   createMCLDocumentSelector,
   resolveServerPath,
@@ -38,11 +38,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         event.affectsConfiguration("mcl.server.args")
       ) {
         await enqueueLanguageClientOperation(restartLanguageClient);
-        return;
-      }
-
-      if (event.affectsConfiguration("mcl.trace.server")) {
-        client?.setTrace(getTraceLevel());
       }
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
@@ -109,8 +104,6 @@ async function startLanguageClient(): Promise<boolean> {
     documentSelector: createMCLDocumentSelector(),
     synchronize: { configurationSection: CONFIGURATION_SECTION },
     outputChannel,
-    traceOutputChannel: outputChannel,
-    trace: getTraceLevel(),
     revealOutputChannelOn: RevealOutputChannelOn.Error,
     initializationOptions: {},
   };
@@ -203,18 +196,4 @@ function enqueueLanguageClientOperation(operation: () => Promise<boolean>): Prom
     })
     .then(() => undefined);
   return result.catch(() => false);
-}
-
-function getTraceLevel(): Trace {
-  const setting = vscode.workspace
-    .getConfiguration(CONFIGURATION_SECTION)
-    .get<string>("trace.server", "off");
-  switch (setting) {
-    case "messages":
-      return Trace.Messages;
-    case "verbose":
-      return Trace.Verbose;
-    default:
-      return Trace.Off;
-  }
 }

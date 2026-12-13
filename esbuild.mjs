@@ -1,15 +1,27 @@
+import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
+import manifest from "./package.json" with { type: "json" };
+
+const grammar = manifest.contributes.grammars.find((entry) => entry.scopeName === "source.mcl");
+if (!grammar) throw new Error("package.json does not declare the source.mcl grammar.");
+const textmate = fileURLToPath(
+  import.meta.resolve("@manifest-configuration-language/language/textmate"),
+);
 
 const watch = process.argv.includes("--watch");
 const options = {
-  entryPoints: ["src/extension.ts"],
+  entryPoints: [
+    { in: "src/extension.ts", out: manifest.main.replace(/\.js$/, "") },
+    { in: textmate, out: grammar.path.replace(/\.json$/, "") },
+  ],
+  loader: { ".tmLanguage.json": "copy" },
   bundle: true,
   format: "cjs",
   platform: "node",
   target: "node18",
   external: ["vscode"],
   sourcemap: true,
-  outfile: "dist/extension.js",
+  outdir: ".",
   logLevel: "info",
 };
 

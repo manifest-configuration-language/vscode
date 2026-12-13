@@ -38,10 +38,9 @@
   "MCL typed value": {
     "prefix": "typed",
     "body": [
-      "type ${1:Resource} = {",
-      "  name: String,",
-      "  replicas?: Int,",
-      "}",
+      "type ${1:Resource} =",
+      "  name: String",
+      "  replicas?: Int",
       "",
       "let ${2:resource}: ${1:Resource} =",
       "  name: \"${3:app}\"",
@@ -51,12 +50,12 @@
   },
   "MCL validation": {
     "prefix": "validate",
-    "body": ["validate ${1:resource} using ${2:ruleName}"],
+    "body": ["validate value ${1:resource} using ${2:ruleName}"],
     "description": "値にRuleを適用する"
   },
-  "MCL multiline function call": {
+  "MCL function call": {
     "prefix": "call",
-    "body": ["${1:functionName}(", "  ${2:argument},", ")"],
-    "description": "末尾カンマ付きの複数行関数呼び出し"
+    "body": ["${1:functionName}(${2:argument})"],
+    "description": "関数を呼び出す"
   }
 }

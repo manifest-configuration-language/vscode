@@ -27,13 +27,13 @@
     "lint": "oxlint src test esbuild.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "package": "pnpm run compile && node scripts/prepare-vsix.mjs && vsce package --no-dependencies --out \"dist/mcl-${npm_package_version}.vsix\" && node scripts/verify-vsix.mjs \"dist/mcl-${npm_package_version}.vsix\""
+    "package": "pnpm run compile && vsce package --no-dependencies --out \"dist/mcl-${npm_package_version}.vsix\" && node scripts/verify-vsix.mjs \"dist/mcl-${npm_package_version}.vsix\""
   },
   "dependencies": {
     "vscode-languageclient": "10.1.2"
   },
   "devDependencies": {
-    "@manifest-configuration-language/language": "0.3.10",
+    "@manifest-configuration-language/language": "0.6.0",
     "@types/node": "24.19.2",
     "@types/vscode": "1.140.0",
     "@vscode/test-cli": "0.0.15",
@@ -82,7 +82,7 @@
         "mcl.server.path": {
           "type": "string",
           "default": "mcl",
-          "description": "MCL実行ファイルのpath。PATH上の実行ファイル名または絶対pathを指定します。"
+          "description": "MCL 実行ファイルの名前またはパスです。ワークスペースのフォルダーが1つの場合は ${workspaceFolder} を使用できます。"
         },
         "mcl.server.args": {
           "type": "array",
@@ -97,12 +97,11 @@
         "mcl.trace.server": {
           "type": "string",
           "enum": [
-            "off",
             "messages",
             "verbose"
           ],
-          "default": "off",
-          "description": "Language Server Protocolの通信ログを出力します。"
+          "default": "messages",
+          "description": "MCL Language Server のログレベルが Trace のときの通信ログの詳細度です。verbose には文書の内容が含まれることがあります。"
         }
       }
     },
