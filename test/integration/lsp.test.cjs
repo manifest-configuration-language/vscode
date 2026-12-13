@@ -77,6 +77,8 @@ suite("MCL language server", () => {
       assert.equal(definitions[0].uri.toString(), languageFeaturesUri.toString());
       assert.equal(definitions[0].range.start.line, 0);
 
+      await checkProjectSyntax(workspace);
+
       const renameEdit = await vscode.commands.executeCommand(
         "vscode.executeDocumentRenameProvider",
         languageFeaturesUri,
@@ -296,4 +298,55 @@ function waitForDiagnosticPublication(uri) {
       resolve();
     });
   });
+}
+
+async function checkProjectSyntax(workspace) {
+  const directory = await fs.mkdtemp(path.join(workspace.uri.fsPath, "project-"));
+  const entry = vscode.Uri.file(path.join(directory, "main.mcl"));
+  const fragment = vscode.Uri.file(path.join(directory, "worker.mcl"));
+  try {
+    await fs.writeFile(path.join(directory, "mcl.toml"), "");
+    await fs.writeFile(
+      fragment.fsPath,
+      'param namespace: String\nexport let worker = resource "v1/ConfigMap":\n  metadata:\n    name: "worker"\n    namespace: namespace\nemit worker\n',
+    );
+    const source = [
+      'include "./worker.mcl" as worker with:',
+      '    namespace: "sample"',
+      "",
+      'emit resource "v1/ConfigMap":',
+      "    metadata:",
+      '        name: "copy"',
+      "        namespace: ref(worker.worker).metadata.namespace",
+      "",
+    ].join("\n");
+    await fs.writeFile(entry.fsPath, source);
+    const published = waitForDiagnosticPublication(entry);
+    await vscode.workspace.openTextDocument(entry);
+    await published;
+    const errors = vscode.languages
+      .getDiagnostics(entry)
+      .filter((d) => d.severity === vscode.DiagnosticSeverity.Error);
+    assert.deepEqual(
+      errors.map((d) => d.message),
+      [],
+    );
+    const definitions = await vscode.commands.executeCommand(
+      "vscode.executeDefinitionProvider",
+      entry,
+      new vscode.Position(0, 14),
+    );
+    assert.ok(
+      definitions?.some((d) => (d.uri ?? d.targetUri)?.toString() === fragment.toString()),
+      "Expected go-to-definition on the include path",
+    );
+    const edits = await vscode.commands.executeCommand(
+      "vscode.executeFormatDocumentProvider",
+      entry,
+      { tabSize: 2, insertSpaces: true },
+    );
+    assert.ok(edits?.length, "Expected format edits for include and resource blocks");
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 }

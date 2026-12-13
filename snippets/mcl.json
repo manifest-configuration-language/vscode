@@ -7,9 +7,7 @@
   "MCL manifest": {
     "prefix": "manifest",
     "body": [
-      "let ${1:deployment} =",
-      "  apiVersion: \"apps/v1\"",
-      "  kind: \"Deployment\"",
+      "let ${1:deployment} = resource \"apps/v1/Deployment\":",
       "  metadata:",
       "    name: \"${2:app}\"",
       "  spec:",
@@ -57,5 +55,31 @@
     "prefix": "call",
     "body": ["${1:functionName}(${2:argument})"],
     "description": "関数を呼び出す"
+  },
+  "MCL resource": {
+    "prefix": "resource",
+    "body": [
+      "resource \"${1:v1/ConfigMap}\":",
+      "  metadata:",
+      "    name: \"${2:example}\"",
+      "    namespace: \"${3:default}\""
+    ],
+    "description": "GVKを指定したKubernetes Resource式"
+  },
+  "MCL include": {
+    "prefix": "include",
+    "body": [
+      "include \"./${1:workload}.mcl\" as ${2:workload} with:",
+      "  namespace: ${3:namespace}"
+    ],
+    "description": "同じBundleへ別ファイルの出力を合成する"
+  },
+  "MCL update item": {
+    "prefix": "update",
+    "body": [
+      "update ${1:item} where ${1:item}.${2:name} == \"${3:api}\":",
+      "  ${4:image}: \"${5:example.test/api:v2}\""
+    ],
+    "description": "with: 内で一致するList要素を1件だけ更新する"
   }
 }

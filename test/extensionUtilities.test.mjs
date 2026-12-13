@@ -111,6 +111,17 @@ const defaults = Object.fromEntries(
 for (const [prefix, source] of Object.entries({
   module: defaults.module,
   manifest: defaults.manifest,
+  resource: `emit ${defaults.resource}`,
+  include: `param namespace: String\n${defaults.include}`,
+  update: `let containers =
+  - name: "api"
+    image: "example.test/api:v1"
+let result = containers with:
+${defaults.update
+  .split("\n")
+  .map((line) => "  " + line)
+  .join("\n")}
+emit each result`,
   import: defaults.import,
   typed: defaults.typed,
   validate: `${defaults.typed}
@@ -169,6 +180,9 @@ test("language configuration indents MCL declaration and block endings", () => {
     '"quoted\\"#key":',
     "metadata:",
     "  value: # comment",
+    'emit resource "apps/v1/Deployment":',
+    'include "./workload.mcl" as workload with:',
+    '  update item where item.name == "api":',
     "with:",
     "node:",
     "else:",
