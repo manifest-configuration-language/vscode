@@ -1,7 +1,7 @@
 {
   "name": "mcl-vscode",
   "displayName": "MCL",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCL language support for Visual Studio Code",
   "categories": [
     "Formatters",
