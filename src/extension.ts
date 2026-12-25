@@ -2,9 +2,7 @@ import * as vscode from "vscode";
 import { LanguageClient, RevealOutputChannelOn, State } from "vscode-languageclient/node";
 import {
   createMCLDocumentSelector,
-  resolveMiseServerPath,
   resolveServerPath,
-  shouldResolveWithMise,
   shouldRestartForWorkspaceFolderChange,
 } from "./extensionUtilities.mjs";
 
@@ -83,9 +81,9 @@ async function startLanguageClient(): Promise<boolean> {
     return true;
   }
 
-  let configuredCommand: string;
+  let command: string;
   try {
-    configuredCommand = getConfiguredServerPath();
+    command = getConfiguredServerPath();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     outputChannel?.appendLine(`MCL Language Serverのpathを解決できませんでした: ${message}`);
@@ -95,21 +93,12 @@ async function startLanguageClient(): Promise<boolean> {
     );
     return false;
   }
-  const workspaceFolderPath = getSingleWorkspaceFolderPath();
-  // VSCodeは起動時にホームやルートディレクトリでシェル環境を取り込むため、
-  // miseがグローバルのmclディレクトリをshimsより前のPATHへ設定することがある。
-  // デフォルト設定のmclをそのまま起動するとワークスペースのmise.tomlのバージョンが
-  // 選ばれず構文エラーになるため、ワークスペースをcwdにしてmise whichで解決する。
-  const command = shouldResolveWithMise(configuredCommand, workspaceFolderPath)
-    ? ((await resolveMiseServerPath(workspaceFolderPath)) ?? configuredCommand)
-    : configuredCommand;
   const args = vscode.workspace
     .getConfiguration(CONFIGURATION_SECTION)
     .get<string[]>("server.args", ["lsp"]);
   const serverOptions = {
     command,
     args,
-    ...(workspaceFolderPath ? { options: { cwd: workspaceFolderPath } } : {}),
   };
   const clientOptions = {
     documentSelector: createMCLDocumentSelector(),
@@ -123,7 +112,7 @@ async function startLanguageClient(): Promise<boolean> {
 
   try {
     await client.start();
-    clientServerPath = configuredCommand;
+    clientServerPath = command;
     const version = client.initializeResult?.serverInfo?.version;
     outputChannel?.appendLine(
       `MCL Language Serverを起動しました${version ? ` (version ${version})` : ""}: ${command} ${args.join(" ")}`,
@@ -186,16 +175,12 @@ async function restartLanguageClient(): Promise<boolean> {
   return startLanguageClient();
 }
 
-function getSingleWorkspaceFolderPath(): string | undefined {
-  const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
-  return workspaceFolders.length === 1 ? workspaceFolders[0].uri.fsPath : undefined;
-}
-
 function getConfiguredServerPath(): string {
   const configuration = vscode.workspace.getConfiguration(CONFIGURATION_SECTION);
+  const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
   return resolveServerPath(
     configuration.get<string>("server.path", "mcl").trim() || "mcl",
-    getSingleWorkspaceFolderPath(),
+    workspaceFolders.length === 1 ? workspaceFolders[0].uri.fsPath : undefined,
   );
 }
 

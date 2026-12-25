@@ -6,9 +6,7 @@ import configuration from "../language-configuration.json" with { type: "json" }
 import snippets from "../snippets/mcl.json" with { type: "json" };
 import {
   createMCLDocumentSelector,
-  resolveMiseServerPath,
   resolveServerPath,
-  shouldResolveWithMise,
   shouldRestartForWorkspaceFolderChange,
 } from "../src/extensionUtilities.mjs";
 
@@ -101,61 +99,6 @@ test("Windows server paths resolve against the first workspace folder", () => {
     resolveServerPath("mcl.exe", "C:\\work\\first", undefined, undefined, "win32"),
     "mcl.exe",
   );
-});
-
-test("mise resolution runs only for the default mcl command in a single-folder workspace", () => {
-  assert.equal(shouldResolveWithMise("mcl", "/work/infra"), true);
-  assert.equal(shouldResolveWithMise("mcl", undefined), false);
-  assert.equal(shouldResolveWithMise("mcl", ""), false);
-  assert.equal(shouldResolveWithMise("/opt/mcl", "/work/infra"), false);
-  assert.equal(shouldResolveWithMise("./bin/mcl", "/work/infra"), false);
-  assert.equal(shouldResolveWithMise("custom-mcl", "/work/infra"), false);
-});
-
-test("mise resolution returns an existing absolute executable path and falls back on errors", async () => {
-  let receivedCwd;
-  const resolved = await resolveMiseServerPath(
-    "/work/infra",
-    async (cwd) => {
-      receivedCwd = cwd;
-      return "/home/user/.local/share/mise/installs/mcl/0.9.1/mcl\n";
-    },
-    (candidate) => candidate === "/home/user/.local/share/mise/installs/mcl/0.9.1/mcl",
-    "linux",
-  );
-  assert.equal(receivedCwd, "/work/infra");
-  assert.equal(resolved, "/home/user/.local/share/mise/installs/mcl/0.9.1/mcl");
-
-  assert.equal(
-    await resolveMiseServerPath(
-      "/work/infra",
-      async () => "/missing/mcl\n",
-      () => false,
-      "linux",
-    ),
-    undefined,
-  );
-  assert.equal(
-    await resolveMiseServerPath(
-      "/work/infra",
-      async () => "relative/mcl\n",
-      () => true,
-      "linux",
-    ),
-    undefined,
-  );
-  assert.equal(
-    await resolveMiseServerPath(
-      "/work/infra",
-      async () => {
-        throw new Error("mise not found");
-      },
-      () => true,
-      "linux",
-    ),
-    undefined,
-  );
-  assert.equal(await resolveMiseServerPath(undefined), undefined);
 });
 
 const defaults = Object.fromEntries(
