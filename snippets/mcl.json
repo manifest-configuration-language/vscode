@@ -68,11 +68,13 @@
   },
   "MCL include": {
     "prefix": "include",
-    "body": [
-      "include \"./${1:workload}.mcl\" as ${2:workload} with:",
-      "  namespace: ${3:namespace}"
-    ],
-    "description": "同じBundleへ別ファイルの出力を合成する"
+    "body": ["include \"../${1:component}\" with:", "  ${2:cluster}: ${3:cluster}"],
+    "description": "別ディレクトリのMCLパッケージ出力を合成する"
+  },
+  "MCL export param": {
+    "prefix": "eparam",
+    "body": ["export param ${1:cluster}: ${2:String}"],
+    "description": "同一ディレクトリ内の他ファイルへ共有するパラメータを宣言する"
   },
   "MCL update item": {
     "prefix": "update",
