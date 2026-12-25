@@ -47,3 +47,28 @@ export function resolveServerPath(
 
   return expandedPath;
 }
+
+export function isServerVersionOutdated(serverVersion, minimumVersion) {
+  const server = parseMajorMinor(serverVersion);
+  const minimum = parseMajorMinor(minimumVersion);
+  if (!server || !minimum) {
+    return false;
+  }
+  return (
+    server.major < minimum.major || (server.major === minimum.major && server.minor < minimum.minor)
+  );
+}
+
+function parseMajorMinor(version) {
+  if (typeof version !== "string") {
+    return undefined;
+  }
+  const match = /^v?(\d+)\.(\d+)(?:\.\d+)?(?:[-+].*)?$/.exec(version.trim());
+  if (!match) {
+    return undefined;
+  }
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+  };
+}

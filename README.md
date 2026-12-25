@@ -8,7 +8,7 @@
 
 ## プロジェクトの編集
 
-MCL CLI 0.7系と同じLanguage packageからTextMate文法をビルドします。CLIは別途インストールし、PATHにない場合は `mcl.server.path` を設定してください。拡張は `mcl lsp` に診断、補完、定義への移動、整形を委譲します。CLIの差し替え後は **MCL: Restart Language Server** で再起動できます。
+対応するMCL CLIと同じLanguage packageからTextMate文法をビルドします。CLIは別途インストールし、PATHにない場合は `mcl.server.path` を設定してください。拡張は `mcl lsp` に診断、補完、定義への移動、整形を委譲します。CLIの差し替え後は **MCL: Restart Language Server** で再起動できます。
 
 - `manifest` はDeployment全体、`resource` は `emit` や `let ... =` に続くResource式を補完します。
 - `include` は別ファイルと引数を指定します。パスから定義へ移動できます。

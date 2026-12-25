@@ -2,9 +2,12 @@ import * as vscode from "vscode";
 import { LanguageClient, RevealOutputChannelOn, State } from "vscode-languageclient/node";
 import {
   createMCLDocumentSelector,
+  isServerVersionOutdated,
   resolveServerPath,
   shouldRestartForWorkspaceFolderChange,
 } from "./extensionUtilities.mjs";
+
+declare const __MCL_LANGUAGE_VERSION__: string;
 
 const CONFIGURATION_SECTION = "mcl";
 const OUTPUT_CHANNEL_NAME = "MCL Language Server";
@@ -117,6 +120,22 @@ async function startLanguageClient(): Promise<boolean> {
     outputChannel?.appendLine(
       `MCL Language Serverを起動しました${version ? ` (version ${version})` : ""}: ${command} ${args.join(" ")}`,
     );
+    if (isServerVersionOutdated(version, __MCL_LANGUAGE_VERSION__)) {
+      const warningMessage = `MCL Language Serverのバージョン(${version})が、この拡張機能が必要とするバージョン(${__MCL_LANGUAGE_VERSION__}以上)より古いです。PATHまたは設定 mcl.server.path を確認してください。`;
+      outputChannel?.warn(warningMessage);
+      void notifyWithoutBlocking(async () => {
+        const selection = await vscode.window.showWarningMessage(
+          warningMessage,
+          "ログを表示",
+          "設定を開く",
+        );
+        if (selection === "ログを表示") {
+          outputChannel?.show(true);
+        } else if (selection === "設定を開く") {
+          await vscode.commands.executeCommand("workbench.action.openSettings", "mcl.server.path");
+        }
+      }, "MCL Language Serverのバージョン警告を通知できませんでした");
+    }
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

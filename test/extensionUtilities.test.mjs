@@ -6,6 +6,7 @@ import configuration from "../language-configuration.json" with { type: "json" }
 import snippets from "../snippets/mcl.json" with { type: "json" };
 import {
   createMCLDocumentSelector,
+  isServerVersionOutdated,
   resolveServerPath,
   shouldRestartForWorkspaceFolderChange,
 } from "../src/extensionUtilities.mjs";
@@ -99,6 +100,18 @@ test("Windows server paths resolve against the first workspace folder", () => {
     resolveServerPath("mcl.exe", "C:\\work\\first", undefined, undefined, "win32"),
     "mcl.exe",
   );
+});
+
+test("outdated server version detection compares major and minor versions", () => {
+  assert.equal(isServerVersionOutdated("0.5.0", "0.9.0"), true);
+  assert.equal(isServerVersionOutdated("v0.8.9", "0.9.0"), true);
+  assert.equal(isServerVersionOutdated("0.9.0", "1.0.0"), true);
+  assert.equal(isServerVersionOutdated("0.9.0", "0.9.2"), false);
+  assert.equal(isServerVersionOutdated("0.9.1", "0.9.0"), false);
+  assert.equal(isServerVersionOutdated("0.10.0", "0.9.0"), false);
+  assert.equal(isServerVersionOutdated("1.0.0", "0.9.0"), false);
+  assert.equal(isServerVersionOutdated("dev", "0.9.0"), false);
+  assert.equal(isServerVersionOutdated(undefined, "0.9.0"), false);
 });
 
 const defaults = Object.fromEntries(

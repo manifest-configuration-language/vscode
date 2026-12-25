@@ -15,3 +15,8 @@ export declare function resolveServerPath(
   homeDirectory?: string,
   platform?: NodeJS.Platform,
 ): string;
+
+export declare function isServerVersionOutdated(
+  serverVersion: string | undefined,
+  minimumVersion: string,
+): boolean;
